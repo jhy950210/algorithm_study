@@ -11,8 +11,43 @@ class Solution {
         fees: IntArray,
         records: Array<String>,
     ): IntArray {
-        var answer: IntArray = intArrayOf()
-        return answer
+        val (baseTime, baseFee, unitTime, unitFee) = fees
+        val inTimes = mutableMapOf<String, Int>()
+        val totalTimes = mutableMapOf<String, Int>()
+
+        // 1. 차마다 주차 시간만 모은다
+        for (record in records) {
+            val (time, car, command) = record.split(" ")
+
+            if (command == "IN") {
+                inTimes[car] = toMinutes(time)
+            } else {
+                val inTime = inTimes.remove(car)!!
+                totalTimes[car] = totalTimes.getOrDefault(car, 0) + toMinutes(time) - inTime
+            }
+        }
+
+        // 2. 출차 기록이 없는 차는 23:59 에 나간 것으로 본다
+        for ((car, inTime) in inTimes) {
+            totalTimes[car] = totalTimes.getOrDefault(car, 0) + toMinutes("23:59") - inTime
+        }
+
+        // 3. 차번호 순으로, 누적 시간으로 요금을 한 번만 계산한다
+        return totalTimes
+            .toSortedMap()
+            .map { (_, total) ->
+                if (total <= baseTime) {
+                    baseFee
+                } else {
+                    // (n + k - 1) / k : 정수 올림
+                    baseFee + (total - baseTime + unitTime - 1) / unitTime * unitFee
+                }
+            }.toIntArray()
+    }
+
+    private fun toMinutes(time: String): Int {
+        val (hour, minute) = time.split(":").map { it.toInt() }
+        return hour * 60 + minute
     }
 }
 
